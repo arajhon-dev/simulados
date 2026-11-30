@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel — Alunos em Recuperação</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --navy:#0f1b2d; --navy2:#1a2d45; --gold:#c9a84c; --gold2:#e8c96d;
+    --cream:#f5f0e8; --white:#fff; --gray:#8a9ab0; --light:#eef2f7;
+    --green:#27ae60; --red:#e74c3c; --orange:#e67e22; --radius:14px;
+    --shadow:0 8px 32px rgba(15,27,45,0.12);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:'DM Sans',sans-serif; background:var(--cream); min-height:100vh; color:var(--navy); }
+  header { background:var(--navy); padding:22px 20px; border-bottom:3px solid var(--gold); text-align:center; }
+  .logo { font-size:2rem; margin-bottom:6px; }
+  header h1 { font-family:'Playfair Display',serif; color:var(--white); font-size:1.25rem; line-height:1.3; }
+  header h1 span { color:var(--gold2); }
+  header p { color:var(--gray); font-size:.8rem; margin-top:4px; }
+  .conn { display:inline-flex; align-items:center; gap:6px; margin-top:8px; font-size:.72rem; color:var(--gray); }
+  .conn i { width:8px; height:8px; border-radius:50%; background:var(--orange); display:inline-block; }
+  .conn.on i { background:var(--green); }
+  .container { max-width:560px; margin:0 auto; padding:24px 16px 80px; }
+  .container.wide { max-width:900px; }
+
+  .tabs { display:flex; background:var(--white); border-radius:50px; padding:4px; box-shadow:var(--shadow); margin-bottom:22px; gap:4px; }
+  .tab { flex:1; border:none; background:transparent; padding:11px 6px; border-radius:50px; font-family:'DM Sans',sans-serif; font-size:.85rem; font-weight:700; color:var(--gray); cursor:pointer; transition:all .18s; }
+  .tab.active { background:var(--navy); color:var(--gold2); }
+
+  .steps { display:flex; margin-bottom:24px; }
+  .step { flex:1; text-align:center; padding:10px 4px; font-size:.75rem; font-weight:600; color:var(--gray); border-bottom:3px solid #d0d8e4; transition:all .2s; }
+  .step.active { color:var(--gold); border-bottom-color:var(--gold); }
+  .step.done { color:var(--green); border-bottom-color:var(--green); }
+  .step-num { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:#d0d8e4; color:var(--navy); font-size:.75rem; font-weight:700; margin-bottom:4px; }
+  .step.active .step-num { background:var(--gold); }
+  .step.done .step-num { background:var(--green); color:var(--white); }
+  .step-label { display:block; margin-top:2px; }
+
+  .card { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); padding:24px; border-top:4px solid var(--gold); margin-bottom:16px; }
+  .card h2 { font-family:'Playfair Display',serif; font-size:1.1rem; margin-bottom:6px; color:var(--navy); }
+  .card p { font-size:.85rem; color:var(--gray); margin-bottom:18px; line-height:1.5; }
+  .sec-title { font-size:.75rem; font-weight:700; color:var(--gray); text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; }
+  .gap { height:16px; }
+
+  .select-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .select-grid.cols3 { grid-template-columns:repeat(3,1fr); }
+  .opt-btn { padding:12px 8px; border:2px solid #d0d8e4; background:var(--white); border-radius:10px; font-family:'DM Sans',sans-serif; font-size:.82rem; font-weight:600; cursor:pointer; transition:all .18s; color:var(--navy); text-align:center; line-height:1.3; -webkit-appearance:none; }
+  .opt-btn:hover { border-color:var(--gold); color:var(--gold); }
+  .opt-btn.active { background:var(--navy); color:var(--gold2); border-color:var(--navy); }
+
+  .field-label { display:flex; align-items:center; gap:8px; font-size:.8rem; font-weight:700; color:var(--gray); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
+  input[type=text], select { width:100%; border:1.5px solid #d0d8e4; border-radius:10px; padding:13px 14px; font-family:'DM Sans',sans-serif; font-size:.92rem; color:var(--navy); outline:none; transition:border-color .15s; -webkit-appearance:none; background:var(--white); }
+  select { background-image:linear-gradient(45deg,transparent 50%,var(--gray) 50%),linear-gradient(135deg,var(--gray) 50%,transparent 50%); background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%; background-size:5px 5px,5px 5px; background-repeat:no-repeat; padding-right:34px; }
+  input[type=text]:focus, select:focus { border-color:var(--gold); }
+  input[type=text]::placeholder { color:#bcc5d0; }
+
+  .btn { width:100%; padding:15px; border:none; border-radius:50px; font-family:'DM Sans',sans-serif; font-size:1rem; font-weight:700; cursor:pointer; transition:all .2s; -webkit-appearance:none; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .btn-primary { background:var(--navy); color:var(--gold2); }
+  .btn-gold { background:var(--gold); color:var(--navy); }
+  .btn:active { transform:scale(.97); }
+  .btn-outline { background:transparent; color:var(--gray); border:2px solid #d0d8e4; font-size:.88rem; padding:11px; margin-top:10px; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; transform:none !important; }
+
+  .resumo-item { display:flex; gap:10px; padding:10px 0; border-bottom:1px dashed #e0e7ef; font-size:.88rem; }
+  .resumo-item:last-child { border-bottom:none; }
+  .resumo-item strong { min-width:100px; color:var(--gray); font-weight:600; }
+  .resumo-item span { color:var(--navy); flex:1; line-height:1.6; }
+
+  .success-card { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); padding:36px 24px; text-align:center; border-top:4px solid var(--green); }
+  .success-icon { font-size:3.5rem; margin-bottom:12px; }
+  .success-card h2 { font-family:'Playfair Display',serif; font-size:1.3rem; margin-bottom:8px; }
+  .success-card p { color:var(--gray); font-size:.88rem; line-height:1.6; margin-bottom:20px; }
+  .success-detail { background:var(--light); border-radius:10px; padding:14px 16px; font-size:.85rem; color:var(--navy2); text-align:left; margin-bottom:20px; line-height:1.8; }
+
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--navy); color:var(--white); padding:12px 22px; border-radius:50px; font-size:.85rem; box-shadow:0 6px 20px rgba(0,0,0,.25); opacity:0; transition:all .3s; z-index:999; border-left:4px solid var(--gold); max-width:90vw; text-align:center; }
+  .toast.show { transform:translateX(-50%) translateY(0); opacity:1; }
+
+  #loading { position:fixed; inset:0; background:var(--navy); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; z-index:9999; transition:opacity .4s; }
+  #loading.hide { opacity:0; pointer-events:none; }
+  .spinner { width:40px; height:40px; border:4px solid rgba(201,168,76,.2); border-top-color:var(--gold); border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #loading p { color:var(--gray); font-size:.88rem; }
+  .hidden { display:none !important; }
+
+  .chip { display:inline-block; padding:3px 10px; border-radius:50px; font-size:.74rem; font-weight:600; background:var(--light); color:var(--navy2); margin:2px 4px 2px 0; }
+  .chip.red { background:#fdecea; color:#b03a2e; }
+  .chip.green { background:#e6f6ec; color:#1e8449; }
+  .chip.orange { background:#fdf0e1; color:#a8590f; }
+  .empty { text-align:center; color:var(--gray); font-size:.88rem; padding:22px 10px; line-height:1.6; }
+
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:18px; }
+  .stat { background:var(--white); border-radius:12px; padding:14px 8px; text-align:center; box-shadow:var(--shadow); }
+  .stat b { display:block; font-family:'Playfair Display',serif; font-size:1.5rem; }
+  .stat span { font-size:.68rem; color:var(--gray); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+  .stat.red b { color:var(--red); } .stat.green b { color:var(--green); }
+  @media (max-width:520px){ .stats { grid-template-columns:repeat(2,1fr); } }
+
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; align-items:center; }
+  .toolbar input { flex:1; min-width:180px; padding:11px 14px; }
+  .pill { border:2px solid #d0d8e4; background:var(--white); border-radius:50px; padding:9px 14px; font-family:inherit; font-size:.8rem; font-weight:700; color:var(--gray); cursor:pointer; }
+  .pill.active { background:var(--navy); color:var(--gold2); border-color:var(--navy); }
+  .btn-sm { border:none; background:var(--gold); color:var(--navy); border-radius:50px; padding:10px 16px; font-family:inherit; font-weight:700; font-size:.8rem; cursor:pointer; }
+
+  .turma { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:12px; overflow:hidden; border-top:4px solid var(--gold); }
+  .turma-head { display:flex; align-items:center; gap:10px; padding:16px 18px; cursor:pointer; flex-wrap:wrap; }
+  .turma-head h3 { font-family:'Playfair Display',serif; font-size:1.05rem; flex:1; min-width:110px; }
+  .turma-head .seta { color:var(--gray); transition:transform .2s; }
+  .turma.open .seta { transform:rotate(90deg); }
+  .turma-body { display:none; padding:0 18px 18px; }
+  .turma.open .turma-body { display:block; }
+
+  .progress { font-size:.74rem; color:var(--gray); font-weight:600; }
+  .progress.ok { color:var(--green); }
+  .aviso { background:#fff8e6; border-left:4px solid var(--gold); padding:10px 12px; border-radius:8px; font-size:.8rem; color:var(--navy2); margin-bottom:12px; line-height:1.5; }
+  .envios { margin-bottom:14px; }
+
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th { text-align:left; font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--gray); padding:8px 6px; border-bottom:2px solid #e0e7ef; }
+  td { padding:10px 6px; border-bottom:1px solid #eef2f7; vertical-align:top; line-height:1.4; }
+  tr.rec td:first-child { font-weight:600; }
+  .num { color:var(--gray); width:30px; }
+  .st { white-space:nowrap; font-weight:700; }
+  .st.ok { color:var(--green); } .st.no { color:var(--red); }
+
+  .print-title { display:none; }
+  @media print {
+    body { background:#fff; }
+    header, .tabs, .toolbar, .conn, .seta, .btn-sm, #toast { display:none !important; }
+    .print-title { display:block; font-family:'Playfair Display',serif; font-size:1.2rem; margin-bottom:12px; }
+    .container.wide { max-width:100%; padding:0; }
+    .turma { box-shadow:none; border:1px solid #ccc; break-inside:avoid-page; margin-bottom:14px; }
+    .turma-body { display:block !important; }
+    .stat { box-shadow:none; border:1px solid #ccc; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div style="font-size:2.5rem;">📚</div><div class="spinner"></div><p>Conectando...</p></div>
+
+<header>
+  <div class="logo">📊</div>
+  <h1>Painel — <span>Alunos em Recuperação</span></h1>
+  <p>Colégio São Thiago — Coordenação</p>
+  <div class="conn" id="conn"><i></i><span>Conectando...</span></div>
+</header>
+
+<div class="container wide">
+
+  <div class="tabs" style="max-width:420px;">
+    <button class="tab active" id="tab-semestral" onclick="setTipo('semestral')">Semestral</button>
+    <button class="tab" id="tab-final" onclick="setTipo('final')">Final</button>
+  </div>
+
+  <div class="print-title" id="print-title"></div>
+
+  <div class="stats">
+    <div class="stat"><b id="s-total">0</b><span>Alunos</span></div>
+    <div class="stat red"><b id="s-rec">0</b><span>Em recuperação</span></div>
+    <div class="stat green"><b id="s-apr">0</b><span>Aprovados</span></div>
+    <div class="stat"><b id="s-env">0/0</b><span>Disciplinas enviadas</span></div>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="busca" placeholder="🔍 Buscar aluno..." oninput="render()">
+    <button class="pill active" data-f="todos" onclick="setFiltro('todos')">Todos</button>
+    <button class="pill" data-f="rec" onclick="setFiltro('rec')">🔴 Em recuperação</button>
+    <button class="pill" data-f="apr" onclick="setFiltro('apr')">✅ Aprovados</button>
+    <button class="btn-sm" onclick="window.print()">🖨️ Imprimir / PDF</button>
+  </div>
+
+  <div id="turmas"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── FIREBASE ──────────────────────────────────────────────────────────────────
+const fbApp = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp({
+  apiKey: "AIzaSyANjezpnLb5AVWRZgTsEmQQZUVDe9Vyryc",
+  authDomain: "conteudos-cst.firebaseapp.com",
+  databaseURL: "https://conteudos-cst-default-rtdb.firebaseio.com",
+  projectId: "conteudos-cst",
+  storageBucket: "conteudos-cst.firebasestorage.app",
+  messagingSenderId: "919498988914",
+  appId: "1:919498988914:web:b205c911a77dc1b6e6d1eb"
+});
+const db = firebase.database(fbApp);
+const RAIZ = 'recuperacaoAlunos';
+
+db.ref('.info/connected').on('value', snap => {
+  const on = snap.val() === true;
+  document.getElementById('conn').className = 'conn' + (on ? ' on' : '');
+  document.querySelector('#conn span').textContent = on ? 'Conectado em tempo real' : 'Conectando...';
+  if (on) esconderLoading();
+});
+function esconderLoading(){ const l=document.getElementById('loading'); if(l){ l.classList.add('hide'); setTimeout(()=>l.remove(),500);} }
+setTimeout(esconderLoading, 5000);
+
+// ── DADOS ─────────────────────────────────────────────────────────────────────
+const ALUNOS = {"6AnoA": ["Alana Isabelle Guimaraes de Araujo", "Ana Letícia Mendes Ricarte", "Anna Laura Silva de Albuquerque", "Arthur Alves de Melo", "Arthur Alves Tavares", "Eduarda Florêncio de Oliveira", "Enzo Sarmento Lima", "Eva Cecília Siqueira Cardeal", "Felipe Fonsêca dos Santos", "Gabriel dos Santos Cavalcante", "Gabriel Henrique dos Santos Barbosa", "Guilherme Antônio Pereira Paulino", "Gustavo Fortunato de Moura Silva", "Gustavo Henrique dos Santos Vilela", "Isaac Nicolas Marques Candido", "Isabelle Sofia Monte dos Santos Barbosa", "João Guilherme de Oliveira Santana", "Laura Sofia de Freitas Souto Maior", "Lavinía Nery da Silva", "Letícia Farias da Silva", "Maria Clara Ferreira dos Santos Silva", "Maria Fernanda da Silva Lima", "Maria Sophia Costa de Lima Archanjo", "Marina Isabella Siqueira do Nascimento", "Nicolly Araújo dos Santos", "Pedro Hermano Assis de Bulhões", "Sarah de Oliveira Ivo Costa Martins", "Victor Gabriel da Silva Peixoto Mendes", "Vinícius Lacet de Souza Melo", "Yann Guilherme Souza Rocha"], "6AnoB": ["Agatha Vitória Grigorio de Melo", "Calleb Saldanha Cândido", "Davi Elias Omena", "Emmanuel Rodrigues Feitosa", "Gustavo Henrique de Araújo Martins Oliveira", "João Gabriel da Silva", "João Pedro Martiniano dos Anjos Lima", "Júlia Sophia Alves da Silva", "Júllia Sophia dos Santos Silva", "Lara Sofia Costa Pinto", "Layla Karoline da Silva Dantas", "Lourran Augusto de Farias de Oliveira", "Maria Clara Candido Nemesio de Araujo", "Maria Luiza Alves da Silva", "Matheus Henrique Carvalho da Silva", "Ryan Rodrigo Ferreira dos Santos", "Rychard Daniell de Oliveira Germano", "Valentina Ferreira de França de Miranda", "Vinicius Alves de Oliveira", "Yasmin Sophia dos Santos Medeiros", "Miguel Colatino de Amorim"], "7AnoA": ["Alan Silva dos Santos", "Ana Beatriz de Souza Silva", "Ana Carolina Albuquerque de Araújo Duarte", "Ana Carolina do Nascimento Xavier", "Ana Cecília Bezerra de Lima Melo", "Angela Demésio Pereira da Silva", "Bernardo Marinho Santos Duarte", "Bruno Amâncio Santos Viana", "Davi Lucas Bizerra da Silva", "Emanuele Tavares de Lima Rocha", "Felipe Alves dos Santos", "Jackson Vieira Serafim Filho", "Lara Cecília dos Santos Gomes", "Lorena Soares Holanda Freire", "Lorenna Kristine Pitanga Araújo", "Maria Eduarda Gonçalves de Araújo Figuerêdo", "Maria Isadora Sabino Cordeiro de Almeida", "Maria Rafaela Soares de Andrade", "Matheus Xisto Peixoto Urtiga", "Miguel Agra Neves", "Millena Batista Ramos", "Samuel Rodrigo Lima Goes", "Sidnei Luis Ramos da Silva", "Vinícius Almeida Oliveira"], "7AnoB": ["Bryan Guilherme Mendes Pinheiro da Silva", "Carlos Antonio Lamenha dos Santos", "Caroline Morais de Gusmão Barros", "Ellen Byanca Ribeiro Nascimento", "Ezequias Nicacio Cesario dos Santos", "Giovanna Casado do Nascimento", "João Paulo dos Santos Gomes", "João Vinícius Soares de Freitas", "Kyara Rocha Batista", "Laís Nery da Silva", "Lara Estella Cavalcante Praxedes", "Lara Vitoria Gonçalves Barros", "Louyse Mayane Santos Rios", "Marcus Vinícius Alves da Silva", "Maria Eduarda Melo dos Santos", "Maria Luiza Mendonça da Silva", "Maria Victória Campina dos Santos", "Nícolas Fábio Santos de Oliveira", "Paulo César Rodrigues Teixeira", "Rian Pedro Menezes dos Santos", "Wyderlley Joaquim Oliveira Aquino", "Ryan Lucca de Oliveira Ferreira"], "8AnoA": ["Ana Clara Albuquerque Barbosa", "Antonny Gabriel Santos Monteiro", "Arthur Benevaldo Silva Lira", "Cecília Felix de Gouveia", "Davi Lucas Pereira Souza", "Davi Xavier de Lima", "Jamison Almeida de Lima Filho", "João Fabricio Lopes da Conceição", "João Gabriel Henrique Vieira Costa de Mello", "Laryssa Gabriela Duarte Lira", "Lilyan Fernanda Cupertino do Nascimento", "Lucas Gustavo Apolinário Duarte", "Luiz Vinicius Barros de Lima", "Maria Alice da Silva Cardoso", "Maria de Fátima Jatobá da Silva Costa", "Maria Eduarda da Silva Trindade", "Maria Eduarda Silva Pedrosa Freitas", "Maria Gabriella Macário de Lima Silva", "Maria Israele Ferreira da Silva", "Nicolas Benjamin Ferreira de Melo", "Nicollas Alves Ribeiro Santos", "Nicoly Sophia Procopio de Lima", "Nycolle Lara Barbosa Felix", "Pedro Ricardo de Oliveira Alves", "Wesley Nabor da Silva"], "8AnoB": ["Adriel Áquila Paiva Cunha", "Ana Letícia dos Santos Silva", "Ana Sofia Gonzaga de Oliveira", "Arthur Dantas Câmara", "Arthur Enrique Moreira Gomes", "Artur Siqueira Gomes", "Bruna Sophia Honorio dos Santos Lourenço", "Eduardo Manoel Santos de Lima", "Eloise Sofia Delmiro Pereira", "Emilly Jaciele da Silva Vieira", "Ewerson Ismael Gomes dos Santos", "Gabrielle Vitória Guimarães de Araujo", "Giovanna Monique de Oliveira Rosa", "Gustavo Cerqueira de Souza Pires Cesar", "Higor Holanda Pimentel Farias Filho", "Japhiny Crislara Oliveira Teles", "Jeferson Roberto dos Santos Júnior", "Jhuan Augusto Marques da Silva", "João Gabriel de Melo Casado Nascimento", "João Vinícius da Rocha Cardoso", "Kauany Ferreira da Silva", "Lavinya Gabriely Souza Barros", "Luís Miguel Marques Ramos", "Maria Luiza Bezerra de Oliveira", "Pedro Rosendo Chaves da Silva", "Thauane Gabriela Leite Silva", "Thayná Rayanne da Silva Alves", "Millena da Silva Bernardino"], "9AnoA": ["Ágatha Beatriz Birkheuer Lima", "Alícia de Araújo Cavalcanti", "Alicia Sophia Galdino da Silva", "Allyce de Oliveira Silva", "Analice de Araújo Cavalcanti", "Analice Maria de Souza Barros", "Ananda Victória da Rocha Seixas", "Anna Beatriz dos Santos Santana", "Cauê Delgado dos Santos", "Guilherme Chagas Silvestre", "Guilherme Cristiano Siqueira do Nascimento", "Joana Lopes Nascimento", "Kauanny Sophia Araújo Lima", "Larissa Grazielly Laurindo da Hora", "Layanne Alexia de Almeida Tenorio Alves", "Laysa Maria Santos de Lima", "Livia Rafaely dos Santos Gomes", "Luan Gabriel Monteiro Mendonça", "Maria Gabriella da Silva Santos", "Maria Luiza Jacinto dos Santos Araujo", "Marina Alves de Morais", "Matheus Steinhowser Santana", "Mayane Vitória Correia dos Santos", "Mikael Guilherme Ferreira da Silva", "Millena da Silva Dantas", "Myllena Andressa dos Santos Nascimento", "Nycolly Alexandre Silva Vieira", "Olivia Maria Barbosa Silva Teixeira Campos", "Pedro Henrique da Silva Santos", "Ricardo do Nascimento Gomes", "Thallyson Pereira Lima", "Lavynia Vitória Pereira dos Santos Barros"], "9AnoB": ["Adrian Guilherme Rocha Gouveia", "Alex Ryan Tavares Moreira", "Bernardo de Araujo Calheiros dos Santos", "Carlos Eduardo dos Santos Galvão", "Davi Tenório Lima de Albuquerque", "Geovanna Kelly dos Santos Silva", "Giovanna Letícia Aleixo Silva de Lima", "Helena Daniele Bibiano Guimarães", "Letícia Gabriella de Almeida Santos Ferreira", "Levy Emmanuel Moura Alves", "Lívia Brito Rêgo", "Lucas Raphael de Freitas Santos", "Lucas Raphael Ouro Costa Marinho", "Marcela Kelly de Farias Tenório", "Maria Vitoria França dos Santos", "Maria Yasmin Teixeira de Amorim", "Miguel Viana de Almeida", "Maycon Gabriel Vitorino da Silva", "Richard Daniel Oliveira dos Santos", "Victória Christina Ferreira dos Santos", "Ana Sophya Carvalho dos Santos", "Jenifer Vitória Dantas dos Santos", "Júlia da Silva Rodrigues", "Rian Klinsman Ferreira Maceno"], "1Serie": ["Arley Gabriel Soares de Amorin", "Arthur Gabriel da Silva Correia", "Camila Vitória Ribeiro Souto Maior", "Carlos Filype Cristo Gomes", "Daniel Barbosa Pastrello", "Eduardo Kauã Gomes de Oliveira", "Everton Gabriel Viana de Araujo", "Gabriela André da Silva", "Henry Gabriel Costa Canuto", "Isabelly Eloá Silva", "Isac Bomfim Gomes", "João Miguel de Oliveira Santos", "João Victor Freitas de Melo", "Juan Marcio Lima da Silva", "Leonardo Felipe Oliveira Alves", "Luan Felipe Ferro Pinnheiro", "Luiz Gabriel Andrade Leal", "Maria Clara Pessoa Silva", "Maria Eduarda Moreira da Silva", "Maria Heloise Silva de Andrade", "Maria Letícia Alves Silva", "Maria Vitória Alves dos Santos", "Maysa Delmiro Pereira", "Paulo José Alves de Oliveira", "Pedro Miguel Alves Ferreira de Araújo", "Sofia Cecília Ferreira da Silva", "Yago Capitulino de Oliveira", "Yngrid Vitória Pedrosa dos Santos", "Ytalo Capitulino de Oliveira", "Thayane Alícia Vasco Marinho Silva", "Rhuan Kevin Colatino de Amorim", "Gustavo João da Silva"], "2Serie": ["Ana Beatriz da Silva Santos", "Anthony Augusto Lira Lima", "Arthur Davi dos Santos Silva", "Bianca da Silva Lins", "Carlos Eduardo dos Santos Vicente de Omena", "Dafnee Nicole dos Santos Silva", "Danillo Amâncio Santos Viana", "Élder de Lima Tenório", "Eloise Mirella Lemos Lima", "Enzo Santos Santana", "Guilherme Alexandre da Gama Nascimento", "Guilherme Antônio Leite Iwshita", "Guilherme Custódio Tenório Lacet", "Gustavo Richard dos Anjos Novais", "Icaro Gabriel da Silva", "João Emanuel Marques Cândido", "João Guilherme da Silva Maciel", "João Pedro Gomes da Silva", "Kauã Santos Aquino da Silva", "Ketili Nicoly de Lima Monteiro", "Luan Riquelme Souza dos Reis", "Marcos Antonio Barbosa Santos", "Maria Eduarda do Nascimento Martins", "Maria Eloise Procopio de Oliveira", "Mateus Gomes Peixoto Coutinho", "Miguel Albuquerque Agra", "Myllena Vitória Silva", "Raffaella Ilaria Fasoli", "Raissa Kaline Santos da Silva", "Rebeca Bernardo da Silva", "Reginaldo Antonio da Silva Júnior", "Samuel Fabiano dos Santos Melo", "Sophia Almeida Vilela", "Miryan Beatriz Batista da Rocha"], "3Serie": ["Ana Alice Alves de Morais", "Ana Milly da Gama Leite", "Anthony Gabriel da Silva Santos", "Arthur Gaudencio Holanda Lima", "Bianca Alves Nascimento", "Bianca Maria de Lima Goes", "Camila Letícia Marinho dos Santos", "Celyne Lira Lima", "Clara Beatriz de Almeida Lima", "Evelyn Vithória Costa da Silva", "Giulia Isabel da Silva Pereira", "Guilherme Silva Costa", "Gustavo Henrique Corrente dos Santos", "Izabela Maria Pereira da Silva", "João Gabriel da Gama Nascimento", "João Lucas Araújo dos Santos Lopes", "José Ailton Bezerra Silva Júnior", "José Vinicius Pesiano dos Santos", "Joyce Rodrigues de Oliveira Timóteo", "Júlia Manuele do Nascimento Silva", "Kassia Eva Rodrigues da Silva", "Kayky Queiroz da Silva", "Letícia Gabrielly Laurindo da Hora", "Maria Beatriz Brasileiro Valença", "Maria Janaina da Silva Santos", "Maria Luiza Fernandes dos Santos", "Mirella de Lima Ramalho", "Tacyla Gabriely Paixão dos Santos", "Ticiane Karine dos Santos", "Vitória Roberto dos Santos Silva", "Wivian Myrelle Liberato de Oliveira", "Antony Murilo Viana Cavalcante"]};
+const TURMAS = [
+  {key:"6AnoA",label:"6° Ano A"},{key:"6AnoB",label:"6° Ano B"},
+  {key:"7AnoA",label:"7° Ano A"},{key:"7AnoB",label:"7° Ano B"},
+  {key:"8AnoA",label:"8° Ano A"},{key:"8AnoB",label:"8° Ano B"},
+  {key:"9AnoA",label:"9° Ano A"},{key:"9AnoB",label:"9° Ano B"},
+  {key:"1Serie",label:"1ª Série"},{key:"2Serie",label:"2ª Série"},{key:"3Serie",label:"3ª Série"},
+];
+const EM = ["1Serie","2Serie","3Serie"];
+const DISC_EF = [
+  {key:"Portugues",label:"Português"},{key:"Matematica",label:"Matemática"},
+  {key:"Historia",label:"História"},{key:"Geografia",label:"Geografia"},
+  {key:"Ciencias",label:"Ciências"},{key:"EducacaoFisica",label:"Ed. Física"},
+  {key:"Ingles",label:"Inglês"},{key:"Artes",label:"Artes"},
+  {key:"ProducaoTextual",label:"Prod. Textual"},
+];
+const DISC_EM = [
+  {key:"Portugues",label:"Português"},{key:"Matematica",label:"Matemática"},
+  {key:"Historia",label:"História"},{key:"Geografia",label:"Geografia"},
+  {key:"EducacaoFisica",label:"Ed. Física"},{key:"Ingles",label:"Inglês"},
+  {key:"Artes",label:"Artes"},{key:"OficinaTexto",label:"Oficina de Texto"},
+  {key:"Quimica",label:"Química"},{key:"Fisica",label:"Física"},
+  {key:"Biologia",label:"Biologia"},{key:"Literatura",label:"Literatura"},
+  {key:"Filosofia",label:"Filosofia"},{key:"Sociologia",label:"Sociologia"},
+];
+const discsDe = k => EM.includes(k) ? DISC_EM : DISC_EF;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let tipo = 'semestral', filtro = 'todos', dados = {}, ref = null;
+const abertas = new Set();
+
+function ouvir(){
+  if (ref) ref.off();
+  ref = db.ref(RAIZ + '/' + tipo);
+  ref.on('value', snap => { dados = snap.val() || {}; render(); },
+         () => { document.getElementById('turmas').innerHTML = '<div class="empty">❌ Erro de conexão ao carregar os dados.</div>'; });
+}
+function setTipo(t){
+  tipo = t;
+  document.getElementById('tab-semestral').classList.toggle('active', t==='semestral');
+  document.getElementById('tab-final').classList.toggle('active', t==='final');
+  dados = {}; render(); ouvir();
+}
+function setFiltro(f){
+  filtro = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.f===f));
+  render();
+}
+function toggle(k){ abertas.has(k) ? abertas.delete(k) : abertas.add(k); render(); }
+
+function render(){
+  const q = document.getElementById('busca').value.trim().toLowerCase();
+  const nomeTipo = tipo==='semestral' ? 'Recuperação Semestral' : 'Recuperação Final';
+  document.getElementById('print-title').textContent = 'Colégio São Thiago — ' + nomeTipo + ' — Situação dos alunos';
+
+  let totAlunos=0, totRec=0, totEnv=0, totDisc=0;
+  let html = '';
+
+  TURMAS.forEach(t => {
+    const discs = discsDe(t.key);
+    const nodo = dados[t.key] || {};
+    const enviadas = discs.filter(d => nodo[d.key]);
+    const pend = discs.filter(d => !nodo[d.key]);
+    const mapa = {};                       // aluno -> [disciplinas]
+    enviadas.forEach(d => (nodo[d.key].alunos||[]).forEach(n => (mapa[n]=mapa[n]||[]).push(d.label)));
+
+    const nomes = ALUNOS[t.key] || [];
+    const nRec = nomes.filter(n => mapa[n]).length;
+    totAlunos += nomes.length; totRec += nRec; totEnv += enviadas.length; totDisc += discs.length;
+
+    let linhas = nomes.map((n,i) => ({n, i:i+1, mat:mapa[n]||[]}))
+      .filter(a => (!q || a.n.toLowerCase().includes(q)) &&
+                   (filtro==='todos' || (filtro==='rec' ? a.mat.length : !a.mat.length)));
+
+    if (q && !linhas.length) return;                 // busca: esconde turmas sem resultado
+    const aberta = abertas.has(t.key) || !!q;
+    const completo = pend.length === 0;
+
+    html += `<div class="turma${aberta?' open':''}">
+      <div class="turma-head" onclick="toggle('${t.key}')">
+        <h3>${t.label}</h3>
+        <span class="chip red">${nRec} em recuperação</span>
+        <span class="chip green">${nomes.length - nRec} aprovados</span>
+        <span class="progress${completo?' ok':''}">${completo?'✔ ':''}${enviadas.length}/${discs.length} disciplinas</span>
+        <span class="seta">▶</span>
+      </div>
+      <div class="turma-body">`;
+
+    if (!completo) html += `<div class="aviso">⚠️ <b>Resultado provisório.</b> Ainda não enviaram: ${pend.map(d=>esc(d.label)).join(', ')}.</div>`;
+
+    if (enviadas.length){
+      html += `<div class="envios"><div class="sec-title">Listas enviadas</div>` +
+        enviadas.map(d => `<span class="chip">${esc(d.label)} · ${esc(nodo[d.key].professor||'—')} · ${(nodo[d.key].alunos||[]).length}</span>`).join('') + '</div>';
+    }
+
+    html += `<table><thead><tr><th>#</th><th>Aluno</th><th>Situação</th><th>Matérias</th></tr></thead><tbody>` +
+      (linhas.length ? linhas.map(a => a.mat.length
+        ? `<tr class="rec"><td class="num">${a.i}</td><td>${esc(a.n)}</td><td class="st no">🔴 Recuperação</td><td>${a.mat.map(m=>`<span class="chip red">${esc(m)}</span>`).join('')}</td></tr>`
+        : `<tr><td class="num">${a.i}</td><td>${esc(a.n)}</td><td class="st ok">✅ Aprovado</td><td>—</td></tr>`).join('')
+        : `<tr><td colspan="4" class="empty">Nenhum aluno neste filtro.</td></tr>`) +
+      `</tbody></table></div></div>`;
+  });
+
+  document.getElementById('turmas').innerHTML = html || '<div class="empty">Nenhum aluno encontrado.</div>';
+  document.getElementById('s-total').textContent = totAlunos;
+  document.getElementById('s-rec').textContent = totRec;
+  document.getElementById('s-apr').textContent = totAlunos - totRec;
+  document.getElementById('s-env').textContent = totEnv + '/' + totDisc;
+}
+
+render(); ouvir();
+</script>
+</body>
+</html>
